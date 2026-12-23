@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;connect-src 'none';base-uri 'none';form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GLM-5.3-Flash · 通信阈值与覆盖率 · 16 卡实测与历史对照</title>
+<title>GLM-5.3-Flash · 通信阈值与覆盖率 · 一次与两段通信实测</title>
 <style>
 :root{--ink:#152f40;--muted:#51697a;--line:#dce4e9;--thin:#e9eef1;--teal:#006c63;--mint:#e8f6f1;--red:#b03224;--blush:#fdefec;--gold:#895010;--white:#fff;--pale:#f3f6f8}
 *{box-sizing:border-box}html{background:#f3f6f7;color:var(--ink);font:14px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
@@ -51,13 +51,57 @@ dialog{max-width:min(595px,94vw);max-height:85vh;width:590px;background:#fff;col
 #detailbody .run p{margin:5px 0;line-height:1.6}
 @media(max-width:650px){#a .saving,#b td:not(:has(.cell))>.saving{flex-direction:column;align-items:flex-end;gap:1px}}
 #threshold .h16info{display:flex;gap:10px 16px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:#eef3fa;border-left:3px solid #536a9f;border-radius:5px;padding:10px 14px;color:#374c71;font-size:13px;margin:15px 0 4px}.h16info strong{font-weight:700}.h16info button{background:white;border:1px solid #c2cee1;color:#203d77;border-radius:6px;padding:5px 11px;font-size:13px;font-weight:650}.h16info button:hover{border-color:#425d88}.histmark{color:#38538a;background:#eef3fa;padding:2px 6px;border-radius:4px;font-weight:650;font-size:11.5px}.histbody{overflow-wrap:anywhere}.histbody code{font-size:11px}#threshold .footer details>summary{cursor:pointer;color:#344f79;font-weight:650;padding-top:6px}#threshold .footer details p{margin:6px 0}#threshold .hist-tag{color:#395287;font-weight:600}.history-source{line-height:1.65}#threshold .hist-warning{color:#93391e;font-weight:600}
+#overview .sub{margin-top:7px}
+#overview .footer{padding-top:11px}
+#overview .footer p+p,#overview details p{margin-top:5px}
+#overview details,#coverage details{margin-top:6px}
+#overview summary,#coverage summary{color:#255774;font-weight:650;cursor:pointer}
+#overviewTable tr:last-child{background:#eef6f6;font-weight:650}
+#overviewTable tr:last-child td{border-top:1px solid #c8dede}
+#overviewTable .link{font-weight:660}
+#overviewTable .saving{gap:6px}
+#overviewTable td,#overviewTable th{padding-top:9px;padding-bottom:9px}
+#overviewTable .srcCount{word-spacing:2px}
+#riskSummary{font-size:13px;color:var(--ink)}
+#coverage .extras{display:flex;gap:5px 18px;flex-wrap:wrap;margin:7px 0}
+#coverage .extra{padding:5px 0}
+#overviewTable td:first-child{white-space:normal;min-width:116px}
+@media(max-width:980px){#overviewTable .saving{flex-direction:column;gap:1px;align-items:flex-end}#overviewTable .timeDelta{min-width:0}#overviewTable .gain{min-width:0}}
+@media(max-width:650px){#overviewTable td:first-child,#overviewTable th:first-child{min-width:108px;max-width:125px;white-space:normal}#overviewTable .link{text-align:left}#overviewTable tr:last-child td:first-child{background:#eef6f6}.jump{flex-wrap:wrap;gap:5px 13px}}
 </style></head><body>
-<main><header><div class="room"><div class="overline"><span class="mark"><i></i><i></i><i></i></span>ASCEND &nbsp; / &nbsp; HCCL &nbsp; · &nbsp; GLM-5.3-Flash W8A8</div><nav class="jump"><a href="#threshold">01　通信阈值</a><a href="#coverage">02　覆盖率与收益</a></nav></div>
+<main><header><div class="room"><div class="overline"><span class="mark"><i></i><i></i><i></i></span>ASCEND &nbsp; / &nbsp; HCCL &nbsp; · &nbsp; GLM-5.3-Flash W8A8</div><nav class="jump"><a href="#overview">收益汇总</a><a href="#threshold">01　通信阈值</a><a href="#coverage">02　常规覆盖率</a></nav></div>
 <h1>词表回传通信 <span>阈值与收益</span></h1>
-<p class="sub">4、8、16 卡自动选路实测与强制路径对照　·　仅计查表或矩阵乘之后的回传　·　节省时间 = 基线耗时 − 对照耗时，正值加速，负值变慢　·　拓扑顺序为 DP × PCP × TP</p></header>
+<p class="sub">Ascend A3 · 自动选路实测与强制路径对照　·　仅计查表或矩阵乘之后的回传　·　节省时间 = 基线耗时 − 对照耗时，正值加速，负值变慢　·　拓扑顺序为 DP × PCP × TP</p></header>
+<section id="overview" aria-labelledby="headline">
+<div class="pad">
+ <div class="room"><h2 id="headline">阈值内的一次通信收益</h2><span class="right">GLM-5.3-Flash W8A8　·　4 / 8 / 16 卡　·　均衡负载</span></div>
+ <p class="sub">覆盖率只看 78 个常规场景。收益比较 159 个阈值内的不同场景，每个场景都实测了两段基线和一次通信。</p>
+</div>
+<div class="viewport" role="region" aria-label="按开关和模式汇总收益与覆盖率，可横向滚动" tabindex="0">
+<table id="overviewTable"><thead><tr>
+<th class="left">开关与模式<small>点击查看收益样本</small></th>
+<th>阈值<small>含上限</small></th>
+<th>实测覆盖率<small>常规自动命中</small></th>
+<th>按现阈值推算<small>同一批常规场景</small></th>
+<th>收益样本<small>自动 / 强制 / 历史</small></th>
+<th>P50 节省<small>比例与时间</small></th>
+<th>P95 节省<small>比例与时间</small></th>
+<th>变快场景数<small>P50 / P95</small></th>
+</tr></thead><tbody></tbody></table></div>
+<div class="footer">
+ <p id="riskSummary"></p>
+ <p>Embedding Eager 自动选路实测时的阈值为 32 MiB，当前为 48 MiB。48 MiB 专项的 6 种拓扑均计入收益，未加入覆盖率分母。自动选路计时包含选路判断，强制对照直接执行指定路径。</p>
+ <details><summary>查看取样、去重与计算方法</summary>
+ <p>在表一的均衡对照中，按各开关、模式的阈值筛出 164 条。开关、模式、DP × PCP × TP、动态容量 C 和实际字节数相同的场景只计一次，去掉 5 条重复对照。选择与收益正负无关。</p>
+ <p>优先使用本轮自动命中首测，其次为强制一次的同批对照，最后补入使用相同回传函数的历史 16 卡对照。优先用各组主测，只有一批则用该批。48 MiB 优先采用专项首测。历史批次优先选 d077b44daa62，其次为 a22130a77c35。复测可展开核对。</p>
+ <p>每轮分别取两条路径的最慢 rank。场景节省时间为两段路径的 P50 或 P95 减去一次通信的同一分位耗时，节省比例为该差值除以两段路径耗时。跨场景分别对比例和时间取中位数。合计直接汇总所有入选场景，未按线上流量加权。</p>
+ <p>常规覆盖率只计算表二的自动选路实测。对同一批场景按现阈值推算命中数，保留原始回退样本。边界、专项、历史和非均衡样本均不计入覆盖率。</p>
+ </details>
+</div>
+</section>
 <section id="threshold">
 <div class="pad"><div class="room"><div class="heading"><span class="num">01</span><h2>一次通信在哪些容量下有收益？</h2></div><span class="right">均衡负载　·　248 条路径对照　·　243 个不同场景</span></div><div class="h16info"><div><strong>16 卡历史实测</strong>　115 个均衡场景 · 217 批配对测量<br>Embedding Eager 23 个、Graph 21 个　·　LM Head Eager 39 个、Graph 32 个</div><button id="hist48" type="button">查看 48 MiB 实测对照→</button></div>
-<div class="filters"><label class="field"><span class="lab">数据来源</span><select id="scope1"><option value="all">全部来源</option><option value="current">本轮 · 4 / 8 / 16 卡</option><option value="hist">历史 · 16 卡</option></select></label>
+<div class="filters"><label class="field"><span class="lab">对照范围</span><select id="scope1"><option value="all">全部来源</option><option value="summary">仅收益汇总样本</option><option value="risk">汇总中有变慢的场景</option><option value="current">本轮 · 4 / 8 / 16 卡</option><option value="hist">历史 · 16 卡</option></select></label>
 <label class="field"><span class="lab">开关</span><select id="l1"><option value="embed_tokens" selected>Embedding</option><option value="lm_head">LM Head</option></select></label>
 <label class="field"><span class="lab">执行模式</span><select id="m1"><option value="eager" selected>Eager</option><option value="graph">Graph</option></select></label>
 <div class="field lock"><button type="button" role="switch" aria-checked="false" id="fixB" class="lab" aria-controls="volume a"><span class="knob" aria-hidden="true"></span>固定通信量</button><select id="volume" aria-label="固定通信量，按字节匹配" title="选择一个实测量，对比相同字节数下的拓扑表现"></select></div>
@@ -77,14 +121,14 @@ dialog{max-width:min(595px,94vw);max-height:85vh;width:590px;background:#fff;col
 <th>P95 收益<small>% 与 μs · 收益率 95% 区间</small></th>
 <th>测量轮数<small>查看各批</small></th>
 </tr></thead><tbody></tbody></table></div>
-<div class="footer"><b>通信量口径</b>　<span id="formula"></span>　1 MiB = 1,048,576 字节。<br><b>读表提示</b>　平均节省时间为同批次逐轮耗时差的算术平均值。每轮分别取最慢 rank 耗时，用两段基线减去对照路径，正值表示节省时间。阈值线按当前代码绘制。Embedding Eager 自动选路实测时的上限为 32 MiB，当前为 48 MiB，含上限。历史行展示同一批次的两条实测路径，未运行新版自动选路。标注“强制”的收益使用同一批次的两段与一次通信对照，不代表自动路径收益。48 MiB 强制对照行展示本轮强制首测。点击轮数查看历次一次通信实测。相同拓扑、模式和容量下的历史与本轮测量分行展示。<details><summary>16 卡历史数据来源与计算方法</summary>
+<div class="footer"><b>通信量口径</b>　<span id="formula"></span>　1 MiB = 1,048,576 字节。<br><b>读表提示</b>　平均节省时间为同批次逐轮耗时差的算术平均值。每轮分别取最慢 rank 耗时，用两段基线减去对照路径，正值表示节省时间。阈值线按当前代码绘制。Embedding Eager 自动选路实测时的上限为 32 MiB，当前为 48 MiB，含上限。标为“计入汇总”的行展示实际入选批次。历史行在同一批次内比较两条路径。标注“强制”的收益使用同一批次的两段与一次通信对照，不代表自动路径收益。48 MiB 强制对照行展示本轮强制首测。点击轮数查看历次一次通信实测。相同拓扑、模式和容量下的历史与本轮测量分行展示。<details><summary>16 卡历史数据来源与计算方法</summary>
  <p>来自《回传选路实测与复算》（a22130a77c35）和《保守阈值实测与复算》（d077b44daa62）。按拓扑、开关、模式与动态容量 C 去重。2×4×2 有 44 个场景，4×2×2 有 41 个，8×1×2 有 26 个，2×1×8 有 4 个。各批只比较同版本、同批次和同一输入的 AR 与 RS→AR，或 AG 与 DP A2A→PCP×TP AG。剔除重复主测，保留独立复测和追加测量。</p>
- <p>历史记录的 LM Head 字节数为单副本口径，已乘以实际 g，按新版完整 AG 输出量展示。各批按原日志逐轮配对，用同一组索引重采样 16,000 次，分别计算 P50、P95 耗时降幅的 95% 百分位区间。主行优先展示轮数最多的一批，同轮数优先独立复测。各批均可展开，不合并不同轮次的耗时。</p>
- <p>历史测量覆盖 115 个场景、217 批、16,056 个配对轮次。历史行不参与自动命中数或表二覆盖率。时间为通信与重排开销，不能外推为服务吞吐收益。</p></details></div>
+ <p>历史记录的 LM Head 字节数为单副本口径，已乘以实际 g，按每卡完整 AG 输出量展示。各批按原日志逐轮配对，用同一组索引重采样 16,000 次，分别计算 P50、P95 耗时降幅的 95% 百分位区间。计入汇总的场景显示入选批次，其余历史行优先展示轮数最多的一批。各批均可展开，不合并不同轮次的耗时。</p>
+ <p>历史测量覆盖 115 个场景、217 批、16,056 个配对轮次。符合阈值且未重复的历史对照计入收益汇总，不参与表二覆盖率。时间为通信与重排开销，不能外推为服务吞吐收益。</p></details></div>
 </section>
 
 <section id="coverage">
-<div class="pad"><div class="room"><div class="heading"><span class="num">02</span><h2>覆盖了多少场景，命中后收益如何？</h2></div><span class="right">收益仅用自动选路首测　·　现规则命中数按字节推算</span></div>
+<div class="pad"><div class="room"><div class="heading"><span class="num">02</span><h2>常规场景的自动选路覆盖率</h2></div><span class="right">仅常规首测　·　自动回退保留在分母内</span></div>
 <div class="filters">
 <label class="field"><span class="lab">开关</span><select id="l2"><option value="">全部开关</option><option value="embed_tokens">Embedding</option><option value="lm_head">LM Head</option></select></label>
 <label class="field"><span class="lab">执行模式</span><select id="m2"><option value="">全部模式</option><option value="eager">Eager</option><option value="graph">Graph</option></select></label>
@@ -93,8 +137,9 @@ dialog{max-width:min(595px,94vw);max-height:85vh;width:590px;background:#fff;col
 <button class="reset" id="reset2">重置</button></div>
 <div class="metrics" id="metrics" aria-live="polite"></div>
 <div class="room legend"><span id="guide"></span><span id="n2"></span></div></div>
-<div class="viewport" id="v2" role="region" aria-label="主测覆盖与收益，支持横向滚动" tabindex="0"><table id="b"><thead></thead><tbody></tbody></table></div>
-<div class="footer"><b>统计口径</b>　覆盖率 = 一次通信命中数 / 场景数　·　正收益率 = 命中且 P50 改善数 / 命中数　·　有效收益覆盖率 = 命中且 P50 改善数 / 场景数。Embedding Eager 自动首测上限为 32 MiB。48 MiB 规则只推算命中数和覆盖率，未补测自动选路耗时。平均节省时间按实测命中场景的首测等权平均。中位收益只统计命中点，收益率与节省时间分别取各场景的中位数。Padding 占比按 1 − 有效总行数 /（DP 副本数 × C）计算。<br><b>样本范围</b>　表二按实测自动选路统计，默认 78 个均衡场景，另有 3 个 DP 负载不均和 2 个 DP 部分空闲场景可选。覆盖率分母保留自动回退场景。历史、边界、定向补测和强制对照不计入表二。表一仅列测过两条路径的场景。样本未按线上流量加权。</div>
+<div class="viewport" id="v2" role="region" aria-label="常规自动选路实测覆盖率，支持横向滚动" tabindex="0"><table id="b"><thead></thead><tbody></tbody></table></div>
+<div class="footer"><b>统计口径</b>　覆盖率 = 自动一次命中数 / 常规场景数　·　正收益率 = 命中且 P50 改善数 / 实测命中数　·　有效收益覆盖率 = 命中且 P50 改善数 / 常规场景数。表二的耗时与正收益率只描述自动首测，完整的路径收益见<a href="#overview">页首汇总</a>。Padding 占比按 1 − 有效总行数 /（DP 副本数 × C）计算。<br><b>样本范围</b>　78 个均衡常规场景。Embedding Eager 首测阈值为 32 MiB。按 48 MiB 推算，1×4×2、2×2×2 和 4×1×2 各多命中 1 个场景，均未补测 48 MiB 阈值下的自动耗时。边界、专项、强制对照及历史数据均不改变本表覆盖率。
+<details><summary>另查 5 个非均衡场景的自动首测（不参与汇总和覆盖率）</summary><div class="extras" id="extraRuns"></div></details></div>
 </section>
 <footer class="foot"><strong>GLM-5.3-Flash · 2026-12-23</strong>　当前代码指纹 bfac1db93551。自动选路数据来自精简回传、阈值补测与 16 卡补测，实测代码指纹 76bf00d06176。表一另收录 16 卡历史对照、48 MiB 专项及性能拐点粗测的强制一次对照。两条路径共用真实 BF16 查表或投影结果，按轮取最慢 rank。Graph 使用实测容量捕获 NPUGraph。<br>AR = AllReduce　·　RS = ReduceScatter　·　AG = AllGather　·　A2A = AllToAll　·　收益 = (1 − 对照路径耗时 / 两段基线耗时) × 100%。</footer>
 </main>
@@ -160,7 +205,7 @@ const gain=(x)=>x==null?'—':'<span class="gain '+(x>0?'up':x<0?'down':'flat')+
 const ci=(x,y)=>'['+F(x)+', '+F(y)+']%';
 const byId=new Map(DATA.concat(HIST16,tableOneRows).map(d=>[d.id,d]));
 const last=d=>d.runs[d.runs.length-1], first=d=>d.runs[0];
-const autoDisplay=d=>d.autoRuns?(d.autoRuns.find(r=>r.rounds===400)||d.autoRuns[d.autoRuns.length-1]):(d.supp?.find(r=>r.rounds===400)||last(d));const display=d=>d.probe||(d.f48?d.f48MainRun:autoDisplay(d));
+const autoDisplay=d=>d.autoRuns?(d.autoRuns.find(r=>r.rounds===400)||d.autoRuns[d.autoRuns.length-1]):(d.supp?.find(r=>r.rounds===400)||last(d));
 const batches=pairedRuns;
 const forced=r=>r.comparison==='forced';
 const ratio=d=>d.counts.length===1?'单 DP':d.ratio;
@@ -173,13 +218,79 @@ const result=(r,p)=>saving(r['gain'+p],delta(r,p));
 const meanCell=x=>x==null?'—':'<span class="timeDelta '+(x>0?'tail':x<0?'hot':'muted')+'">'+us(x)+'</span>';
 const meanDetail=r=>'<p>平均节省时间　'+meanCell(r.meanSave)+'</p>';
 const stat=ds=>{const h=ds.filter(d=>d.hit);return {n:ds.length,h:h.length,projected:ds.filter(currentHit).length,avg:h.length?h.reduce((a,d)=>a+first(d).meanSave,0)/h.length:null,p:h.filter(d=>first(d).gain50>0).length,g:median(h.map(d=>first(d).gain50)),t:median(h.map(d=>first(d).gain95)),u50:median(h.map(d=>delta(first(d),50))),u95:median(h.map(d=>delta(first(d),95)))}};
+// One paired batch per distinct balanced shape. Selection is independent of measured latency.
+const shapeKey=d=>[d.layer,d.mode,d.top,d.capacity,d.B].join('|');
+function representative(d){
+ const viable=pairedRuns(d);
+ if(d.f48)return d.f48MainRun;
+ if(historic(d)){
+  for(const source of ['d077b44daa62','a22130a77c35']){
+   for(const series of ['main','mechanism1','cross','recheck','mechanism2','followup']){
+    const r=viable.find(x=>x.source===source&&x.series===series);
+    if(r)return r;
+   }
+  }
+ }
+ const byRun=[...d.runs,...(d.supp||[])].filter(r=>viable.includes(r));
+ return byRun.find(r=>!forced(r))||byRun[0];
+}
+const shapeMap=new Map();
+for(const d of tableOneRows){
+ if(d.distribution!=='balanced'||d.B>limit(d.layer,d.mode)*MiB)continue;
+ const r=representative(d);
+ if(!r||!pairedRuns(d).includes(r))throw new Error('Missing paired result '+d.id);
+ const priority=historic(d)?2:forced(r)?1:0;
+ const key=shapeKey(d),previous=shapeMap.get(key);
+ if(!previous||previous.priority>priority)shapeMap.set(key,{d,r,priority});
+}
+const included=new Map([...shapeMap.values()].map(({d,r})=>[d,r]));
+const savingsRows=[...included.keys()];
+const display=d=>included.get(d)||d.probe||(d.f48?d.f48MainRun:autoDisplay(d));
+const inSummary=(d,r)=>included.get(d)===r&&!!r;
+const markRun=(d,r)=>inSummary(d,r)?' · 收益汇总采用':'';
+const anySlower=d=>included.has(d)&&(display(d).gain50<0||display(d).gain95<0);
+const regular=DATA.filter(d=>d.split==='main'&&d.distribution==='balanced');
+const extraCases=DATA.filter(d=>d.split==='skew');
+function summaryStats(l,m){
+ const fits=d=>(!l||d.layer===l)&&(!m||d.mode===m);
+ const a=regular.filter(fits),picked=savingsRows.filter(fits),rs=picked.map(display);
+ const f= picked.filter(d=>!historic(d)&&forced(display(d))).length,h=picked.filter(historic).length;
+ return {N:a.length,hit:a.filter(d=>d.hit).length,projected:a.filter(d=>d.B<=MiB*limit(d.layer,d.mode)).length,
+  n:rs.length,types:{auto:rs.length-h-f,forced:f,historical:h},
+  p50:rs.filter(r=>r.gain50>0).length,p95:rs.filter(r=>r.gain95>0).length,
+  u50:median(rs.map(r=>delta(r,50))),g50:median(rs.map(r=>r.gain50)),
+  u95:median(rs.map(r=>delta(r,95))),g95:median(rs.map(r=>r.gain95))};
+}
+const overviewGroups=Object.keys(layers).flatMap(l=>Object.keys(modes).map(m=>[l,m])).concat([['','']]);
+function showOverview(){
+ const html=overviewGroups.map(([l,m])=>{
+  const s=summaryStats(l,m);
+  const link=l?'<button class="link" data-pick="'+l+'|'+m+'" aria-label="查看 '+layers[l]+' '+modes[m]+' 的 '+s.n+' 个收益样本">'+layers[l]+' '+modes[m]+' →</button>':'<strong>合计</strong>';
+  return '<tr><td class="left">'+link+'</td><td>'+(l?limit(l,m)+' MiB':'—')+'</td><td>'+frac(s.hit,s.N)+'</td><td>'+frac(s.projected,s.N)+'</td>'+
+   '<td><strong>'+s.n+'</strong><small class="srcCount">'+s.types.auto+' / '+s.types.forced+' / '+s.types.historical+'</small></td>'+
+   '<td>'+saving(s.g50,s.u50)+'</td><td>'+saving(s.g95,s.u95)+'</td><td>'+s.p50+' / '+s.p95+'</td></tr>';
+ }).join('');
+ $('#overviewTable tbody').innerHTML=html;
+ const p=savingsRows.filter(d=>display(d).gain50<0),t=savingsRows.filter(d=>display(d).gain95<0);
+ const uncertain=p.every(d=>display(d).hi>=0)&&t.every(d=>display(d).hi95>=0);
+ $('#riskSummary').innerHTML='<b>变慢的场景</b>　P50 有 '+p.length+' 个，P95 有 '+t.length+' 个。'+(uncertain?'这些降幅的配对 95% 区间均包含零，尚不能确认稳定劣化。':'')+'可在表一选择“汇总中有变慢的场景”逐项查看。';
+ $('#extraRuns').innerHTML=extraCases.map(d=>'<button class="link extra" data-open="'+d.id+'">'+layers[d.layer]+' '+modes[d.mode]+' · '+d.top+' · ['+d.counts.join(', ')+']</button>').join('');
+}
+function jumpToSamples(l,m){
+ $('#scope1').value='summary';$('#l1').value=l;$('#m1').value=m;sortKey='B';direction=1;lockAmount(0);
+ $('#threshold').scrollIntoView({block:'start'});
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pick]');
+ if(b)jumpToSamples(...b.dataset.pick.split('|'));
+});
 const selected={1:[],2:[]};
 let locked=0;
 function base(i,unlocked=false){
  const l=$('#l'+i).value,m=$('#m'+i).value;
- if(i===2)return DATA.filter(d=>(!l||d.layer===l)&&(!m||d.mode===m)&&(d.split==='main'||d.split==='skew'));
+ if(i===2)return regular.filter(d=>(!l||d.layer===l)&&(!m||d.mode===m));
  const src=$('#scope1').value;
- return tableOneRows.filter(d=>d.layer===l&&d.mode===m&&['main','boundary','target','history16'].includes(d.split)&&(unlocked||!locked||d.B===locked)&&(src==='all'||historic(d)===(src==='hist')));
+ return tableOneRows.filter(d=>d.layer===l&&d.mode===m&&['main','boundary','target','history16'].includes(d.split)&&(unlocked||!locked||d.B===locked)&&(src==='all'||(src==='summary'?included.has(d):src==='risk'?anySlower(d):historic(d)===(src==='hist'))));
 }
 function amounts(){
  const options=new Map();
@@ -234,17 +345,21 @@ function showA(){
  for(const b of $$('.sort')){const on=b.dataset.sort===sortKey;b.querySelector('span').textContent=on?(direction>0?'↑':'↓'):'↕';b.parentNode.setAttribute('aria-sort',on?(direction>0?'ascending':'descending'):'none')}
  $('#rule').innerHTML='阈值 <b>'+cap+' MiB</b>不超过时用 <strong>'+fast+'</strong>　超限用 <strong>'+slow+'</strong>';
  $('#formula').textContent=emb?'Embedding 以补齐后的部分和计，B = g × PCP × C × 4,096 × 2 字节。g 为实际覆盖的 DP 数。':'LM Head 以整组 AG 每卡的完整输出计，B = g × C × 309,760 字节，包含 g 个 DP 副本的补齐量。';
- const hs=ds.filter(historic),present=ds.filter(d=>!historic(d)),hits=present.filter(d=>d.hit),neg=hits.filter(d=>display(d).gain50<0),q=$('#hint');
+ const hs=ds.filter(historic),present=ds.filter(d=>!historic(d)),hits=present.filter(d=>!forced(display(d))),q=$('#hint');
  const measured=ds,f48n=present.filter(d=>d.f48).length;
- const hneg=hs.filter(d=>display(d).gain50<0).length;
- q.className='note'+(neg.length||hneg?' warn':'');
+ const n50=ds.filter(d=>display(d).gain50<0).length,n95=ds.filter(d=>display(d).gain95<0).length;
+ q.className='note'+(n50||n95?' warn':'');
  let notes=[];
  if(locked)notes.push('<strong>固定 '+B(locked)+' MiB</strong>（'+locked.toLocaleString('en-US')+' 字节）');
- if(hs.length)notes.push('16 卡历史对照 '+hs.length+' 个，主行 P50 变慢 '+hneg+' 个');
- if(hits.length)notes.push('自动一次 '+hits.length+' 个，主行 P50 变慢 '+neg.length+' 个');
- if(f48n)notes.push('48 MiB 强制一次首测 '+f48n+' 条');
- const probes=present.filter(d=>d.probe);
- if(probes.length)notes.push('拐点强制对照 '+probes.length+' 个');
+ if(!ds.length)notes.push('该筛选条件下没有对照。');
+ else{
+  notes.push('<strong>计入汇总 '+ds.filter(d=>included.has(d)).length+' 条</strong>');
+  if(hs.length)notes.push('历史 '+hs.length+' 条');
+  if(hits.length)notes.push('自动一次 '+hits.length+' 条');
+  if(present.length>hits.length)notes.push('强制一次 '+(present.length-hits.length)+' 条');
+  if(f48n)notes.push('其中 48 MiB 专项 '+f48n+' 条');
+  notes.push('当前列表 P50 变慢 '+n50+' 条，P95 变慢 '+n95+' 条');
+ }
  if(locked&&measured.length){
   const vals=measured.map(d=>display(d).gain50),mn=Math.min(...vals),mx=Math.max(...vals),diffs=measured.map(d=>delta(display(d),50));
   notes.push('一次通信的 P50 收益 '+P(mn)+(mn!==mx?' 至 '+P(mx):'')+'，节省 '+us(Math.min(...diffs))+(diffs.length>1?' 至 '+us(Math.max(...diffs)):''));
@@ -279,10 +394,10 @@ function showA(){
  ds.forEach((d,i)=>{
   const r=display(d),count=batches(d).length,old=historic(d),below=d.B<=cap*MiB,flip=prev&&(prev.B<=cap*MiB)!==below&&(sortKey==='B'||prev.top===d.top);
   if(flip)out+='<tr class="thresh"><td colspan="10">'+(sortKey==='top'?d.top+'　':'')+'阈值 '+cap+' MiB　·　'+(below?'下方为阈值以内的容量':'下方为超过阈值的容量')+'</td></tr>';
-  const classes=[r.hi<0?'risk':'',prev&&prev.top!==d.top&&sortKey==='top'?'first':''].join(' ');
+  const classes=[r.gain50<0||r.gain95<0?'risk':'',prev&&prev.top!==d.top&&sortKey==='top'?'first':''].join(' ');
   out+='<tr class="'+classes+'" data-id="'+d.id+'">'+
     '<td class="left mono">'+d.top+'<small>'+d.S+' 卡 · g='+d.g+'</small></td>'+
-    '<td><strong>'+d.capacity+'</strong><small>'+(d.probe?'<span class="opt">拐点实测</span>':d.f48?'<span class="opt">48 MiB 强制</span>'+(d.f48Solo?'':'·并入常规'):old?'<span class="histmark">历史</span>':eagerEmbedding(d)?(d.B===cap*MiB?'现上限':d.split==='boundary'?'原上限附近':'常规'):d.capacity===d.threshold_capacity?'末次命中':forced(r)?'强制对照':d.split==='target'?'定向补测':d.split==='boundary'?'边界下方':'常规')+'</small></td>'+
+    '<td><strong>'+d.capacity+'</strong><small>'+(d.probe?'<span class="opt">拐点实测</span>':d.f48?'<span class="opt">48 MiB 强制</span>':old?'<span class="histmark">历史</span>':eagerEmbedding(d)?(d.B===cap*MiB?'现上限':d.split==='boundary'?'原上限附近':'常规'):d.capacity===d.threshold_capacity?'末次命中':forced(r)?'强制对照':d.split==='target'?'定向补测':d.split==='boundary'?'边界下方':'常规')+'</small></td>'+
     '<td title="'+d.B.toLocaleString('en-US')+' 字节"><button class="link fixed" data-lock="'+d.B+'" aria-label="固定 '+d.B+' 字节，比较全部拓扑">'+B(d.B)+'</button></td>'+
     '<td class="left">'+mask(r.baseline_path||d.baseline_path)+'　→　<span class="'+(old?'hist-tag':'hit')+'">'+mask(r.new_path||d.new_path)+'</span><small>'+(old?'同批历史对照':d.f48?'强制一次首测':d.probe?'拐点强制对照':forced(r)?'强制一次':'自动一次')+'</small></td>'+
     '<td>'+F(r.b50)+' / '+F(r.b95)+'</td>'+
@@ -290,7 +405,7 @@ function showA(){
     '<td>'+meanCell(r.meanSave)+'</td>'+
     '<td>'+result(r,50)+'<small>'+ci(r.lo,r.hi)+'</small></td>'+
     '<td>'+result(r,95)+'<small>'+ci(r.lo95,r.hi95)+'</small></td>'+
-    '<td><button class="link" data-open="'+d.id+'" aria-label="查看 '+d.top+' 容量 '+d.capacity+' 的各批计时">'+r.rounds+' 轮</button><small>'+(d.probe?'拐点':d.f48?'强制首测':old?'历史':d.supp?'补测':'原测')+' · '+count+' 批'+'</small></td></tr>';prev=d;
+    '<td><button class="link" data-open="'+d.id+'" aria-label="查看 '+d.top+' 容量 '+d.capacity+' 的各批计时">'+r.rounds+' 轮</button><small>'+(included.has(d)?'<span class="hit">计入汇总</span>':below?'去重未计':'超出阈值')+' · '+count+' 批'+'</small></td></tr>';prev=d;
  });
  $('#a tbody').innerHTML=out;$('#v1').scrollTop=0;$('#v1').scrollLeft=0;$('#jumpCut').hidden=!$('#a .thresh');
 }
@@ -299,12 +414,12 @@ function makeDist(){
  const control=$('#dist'),prior=control.value,ds=series(2),byKey=new Map;
  ds.forEach(d=>byKey.set(d.distribution+'-'+ratio(d),label(d)));
  const singleOnly=ds.every(d=>d.counts.length===1), opts=[];
- if(!singleOnly){opts.push(['balanced','DP 负载均衡 · 全部比例'],['all','全部负载分布']);}
+ if(!singleOnly)opts.push(['balanced','全部均衡负载']);
  for(const key of ['balanced','skew','idle'])for(const [k,v] of byKey)if(k.startsWith(key+'-'))opts.push([k,v]);
  control.innerHTML=opts.map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
  control.disabled=singleOnly;
  const balanceKeys=opts.filter(([k])=>k.startsWith('balanced-'));
- if(!singleOnly&&balanceKeys.length===1){control.options[0].textContent=balanceKeys[0][1];control.remove(2)}
+ if(!singleOnly&&balanceKeys.length===1){control.options[0].textContent=balanceKeys[0][1];control.remove(1)}
  if([...control.options].some(el=>el.value===prior))control.value=prior;
 }
 function showB(){
@@ -312,12 +427,12 @@ function showB(){
  const multi=!!($('#l2').value&&$('#m2').value),caps=[...new Set(ds.map(d=>d.capacity))].sort((a,b)=>a-b),byGroup=new Map;
  ds.forEach(d=>{const key=[d.layer,d.mode,d.top,d.distribution,d.ratio].join('|');if(!byGroup.has(key))byGroup.set(key,[]);byGroup.get(key).push(d)});
  const groups=[...byGroup.entries()].sort(([a],[b])=>topOrder(a,b)).map(e=>e[1].sort((a,b)=>a.capacity-b.capacity));
- $('#metrics').innerHTML=[['场景数',s.n,'命中 '+s.h+' 个'],['实测覆盖率',rate(s.h,s.n),s.h+'/'+s.n+(s.projected!==s.h?' · 现规则推算 '+s.projected+'/'+s.n+'（'+rate(s.projected,s.n)+'）':'')],['正收益率',rate(s.p,s.h),s.h?s.p+'/'+s.h:'无一次命中'],['有效收益覆盖率',rate(s.p,s.n),s.p+'/'+s.n]].map(([l,v,d])=>'<div class="metric"><span>'+l+'</span><strong>'+v+'</strong><small>'+d+'</small></div>').join('');
+ $('#metrics').innerHTML=[['常规场景数',s.n,'实测命中 '+s.h+' 个'],['实测覆盖率',rate(s.h,s.n),s.h+'/'+s.n+(s.projected!==s.h?' · 现规则推算 '+s.projected+'/'+s.n+'（'+rate(s.projected,s.n)+'）':'')],['实测命中的 P50 正收益率',rate(s.p,s.h),s.h?s.p+'/'+s.h:'无一次命中'],['实测有效收益覆盖率',rate(s.p,s.n),s.p+'/'+s.n]].map(([l,v,d])=>'<div class="metric"><span>'+l+'</span><strong>'+v+'</strong><small>'+d+'</small></div>').join('');
  $('#guide').textContent=multi?'容量列依次展示 P50、P95 和每轮平均节省时间。点击单元格查看耗时和路径。灰色为两段回退，破折号为未测。':'点击容量查看计时和路径。选定一个开关和一种模式后，逐容量展示收益。';
  $('#n2').textContent=groups.length+' 组配置　·　'+(s.n-s.h)+' 个实测回退';
  $('#b thead').innerHTML='<tr>'+(multi?'':'<th class="left">开关 / 模式</th>')+'<th class="left">拓扑<small>DP × PCP × TP</small></th><th>DP 负载比例<small>按副本顺序</small></th><th>Padding<small>占比</small></th>'+
  (multi?caps.map(c=>'<th>C = '+c+'<small>P50 / P95 / 平均</small></th>').join(''):'<th class="left">测试容量 C<small>每副本行数</small></th>')+
- '<th>场景数</th><th>实测覆盖率<small>命中 / 场景</small></th><th>正收益率<small>改善 / 命中</small></th><th>平均节省时间<small>命中首测 · μs</small></th><th>P50 中位收益</th><th>P95 中位收益</th></tr>';
+ '<th>场景数</th><th>实测覆盖率<small>命中 / 场景</small></th><th>正收益率<small>改善 / 命中</small></th><th>平均节省时间<small>命中首测 · μs</small></th><th>P50 中位收益<small>自动命中首测</small></th><th>P95 中位收益<small>自动命中首测</small></th></tr>';
  const cells=groups.map((g,i)=>{
   const x=g[0],v=stat(g),change=i>0&&(groups[i-1][0].mode!==x.mode||groups[i-1][0].layer!==x.layer);
   const matrix=multi?caps.map(c=>{
@@ -335,24 +450,24 @@ function expand(d,all){
  if(d.f48){
   $('#dialogtitle').textContent='48 MiB 强制对照 · '+d.top+' · C='+d.capacity;
   const rows=batches(d),m=d.f48MainRun;
-  $('#detailbody').innerHTML='<div class="detail">动态容量 C = '+d.capacity+'　·　'+d.S+' 卡 · g = '+d.g+'　·　'+d.B.toLocaleString('en-US')+' 字节（'+B(d.B)+' MiB）<br>对照路径 '+mask(m.baseline_path||d.baseline_path)+'　→　强制 '+mask(m.new_path||'AR')+'<br><code>'+d.id+'</code><p class="sub">主行展示强制一次 AR 首测。48 MiB 规则仅推算覆盖率，强制计时不参与表二统计。</p>'+
-   rows.map(r=>'<div class="run '+(r===m?'recent':'')+'"><strong>'+r.f48Tag+' · '+'强制 '+mask(r.new_path||d.new_path)+' · '+r.rounds+' 轮'+(r===m?' · 表中展示':'')+'</strong><br><code>'+(r.run||'')+' / '+(r.id||'')+'</code><p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">各批独立展示。方括号为该批 16,000 次配对重采样的 95% 区间。</p>';
+  $('#detailbody').innerHTML='<div class="detail">动态容量 C = '+d.capacity+'　·　'+d.S+' 卡 · g = '+d.g+'　·　'+d.B.toLocaleString('en-US')+' 字节（'+B(d.B)+' MiB）<br>对照路径 '+mask(m.baseline_path||d.baseline_path)+'　→　强制 '+mask(m.new_path||'AR')+'<br><code>'+d.id+'</code><p class="sub">主行展示强制一次 AR 首测。专项首测计入收益汇总，未加入常规覆盖率分母。</p>'+
+   rows.map(r=>'<div class="run '+(r===m?'recent':'')+'"><strong>'+r.f48Tag+' · '+'强制 '+mask(r.new_path||d.new_path)+' · '+r.rounds+' 轮'+(r===m?' · 表中展示':'')+markRun(d,r)+'</strong><br><code>'+(r.run||'')+' / '+(r.id||'')+'</code><p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">各批独立展示。方括号为该批 16,000 次配对重采样的 95% 区间。</p>';
   $('#detail').showModal();return;
  }
  if(historic(d)){
   const labels={main:'首测',recheck:'复测',mechanism1:'专项首测',mechanism2:'专项复测',cross:'交叉验证',followup:'追加复测'};
   $('#detailbody').innerHTML='<div class="detail histbody"><span class="histmark">16 卡历史对照</span>　C = '+d.capacity+'　·　g = '+d.g+'　·　'+B(d.B)+' MiB（'+d.B.toLocaleString('en-US')+' 字节）<br>两段 '+mask(d.baseline_path)+'　→　一次 '+mask(d.new_path)+(d.layer==='lm_head'?'<br>原始单副本 '+d.runs[0].source_B.toLocaleString('en-US')+' 字节 × '+d.g+' 个 DP 副本':'')+
-  batches(d).map(r=>'<div class="run '+(r===display(d)?'recent':'')+'"><strong>'+(r.source==='d077b44daa62'?'保守阈值':'回传选路')+' · '+labels[r.series]+' · '+r.rounds+' 轮'+(r===display(d)?'　表中展示':'')+'</strong><br><code>'+r.source+' / '+r.table+' / '+r.series+' / '+r.id+'</code><p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">各批独立配对。方括号显示按该批原始轮次重采样的 95% 区间。该场景不参与表二统计。</p>';
+  batches(d).map(r=>'<div class="run '+(r===display(d)?'recent':'')+'"><strong>'+(r.source==='d077b44daa62'?'保守阈值':'回传选路')+' · '+labels[r.series]+' · '+r.rounds+' 轮'+(r===display(d)?'　表中展示':'')+markRun(d,r)+'</strong><br><code>'+r.source+' / '+r.table+' / '+r.series+' / '+r.id+'</code><p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">各批独立配对。方括号显示按该批原始轮次重采样的 95% 区间。历史对照不参与常规覆盖率统计。</p>';
   $('#detail').showModal();return;
  }
  
  const runs=all?batches(d):[first(d)];
  const notes=!all&&newlyCovered(d)?'（实测上限 32 MiB，现规则走 AR，未补测自动耗时）':d.distribution==='idle'?'（空闲副本在两段路径中只执行 A2A）':'';
  $('#detailbody').innerHTML='<div class="detail">动态容量 C = '+d.capacity+'　·　有效行 ['+d.counts.join(', ')+']　·　Padding '+F(pad(d))+'%<br>'+d.S+' 卡　·　g = '+d.g+'　·　'+d.B.toLocaleString('en-US')+' 字节（'+B(d.B)+' MiB）<br>基线 '+mask(d.baseline_path)+(all&&forced(display(d))?'　→　强制 '+mask(display(d).new_path):'　→　自动 '+mask(d.new_path))+notes+'<br><code>'+d.id+'</code>'+
-  runs.map(r=>'<div class="run '+(r===display(d)?'recent':'')+'"><strong>'+(d.probe===r?'拐点实测':r.comparison?'补测':'原测')+' · '+r.rounds+' 轮　'+(forced(r)?'强制 '+mask(r.new_path):'自动 '+mask(d.new_path))+(all&&r===display(d)?'　·　表中展示':'')+'</strong>'+(r.id?'<br><code>'+r.run+' / '+r.id+'</code>':'')+'<p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">每批按同批两段基线 → 该批实测路径排列。带符号的 μs 为基线耗时减去对照耗时。方括号为收益率的配对 95% 置信区间。'+(all?'各批独立展示。':'覆盖率仅取首测。')+'</p>';
+  runs.map(r=>'<div class="run '+(r===display(d)?'recent':'')+'"><strong>'+(d.probe===r?'拐点实测':r.comparison?'补测':'原测')+' · '+r.rounds+' 轮　'+(forced(r)?'强制 '+mask(r.new_path):'自动 '+mask(d.new_path))+(all&&r===display(d)?'　·　表中展示':'')+(all?markRun(d,r):'')+'</strong>'+(r.id?'<br><code>'+r.run+' / '+r.id+'</code>':'')+'<p>P50　'+F(r.b50)+' → '+F(r.n50)+' μs　'+result(r,50)+'　'+ci(r.lo,r.hi)+'</p><p>P95　'+F(r.b95)+' → '+F(r.n95)+' μs　'+result(r,95)+'　'+ci(r.lo95,r.hi95)+'</p>'+meanDetail(r)+'</div>').join('')+'</div><p class="sub">每批按同批两段基线 → 该批实测路径排列。带符号的 μs 为基线耗时减去对照耗时。方括号为收益率的配对 95% 置信区间。'+(all?'各批独立展示。':d.split==='main'?'覆盖率仅取常规首测。':'非均衡场景不计入汇总和覆盖率。')+'</p>';
  $('#detail').showModal();
 }
 document.addEventListener('click',e=>{const v=e.target.closest('[data-lock]');if(v){lockAmount(v.dataset.lock);return}const b=e.target.closest('[data-open]');if(b)expand(byId.get(b.dataset.open),!!b.closest('#threshold'))});
 $('#close').onclick=()=>$('#detail').close();$('#dist').onchange=showB;
-volumes();makeTops(1);makeTops(2);makeDist();showA();showB();
+showOverview();volumes();makeTops(1);makeTops(2);makeDist();showA();showB();
 </script></body></html>
