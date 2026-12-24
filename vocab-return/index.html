@@ -75,7 +75,8 @@ dialog{max-width:min(595px,94vw);max-height:85vh;width:590px;background:#fff;col
 #tokenLimits small{color:var(--muted);font-size:12px}
 #tokenDef{display:block;font-size:12px;margin-top:2px}
 #rankTokens{min-width:156px}
-#sortN .sort em{font-style:normal}
+#a .returnPick{font-weight:700;font-size:14px;color:#284c70}
+#a .returnPick:hover{text-decoration:underline}
 #a .tokenPick{font-size:14px;font-weight:700;color:var(--teal)}
 #a .payload{font-weight:650}
 .rankDetail{background:#f0f7f6;border-radius:6px;line-height:1.85;font-size:13px;padding:8px 10px;overflow-wrap:anywhere;margin-bottom:10px}
@@ -130,16 +131,17 @@ dialog{max-width:min(595px,94vw);max-height:85vh;width:590px;background:#fff;col
 <div class="filters"><label class="field"><span class="lab">对照范围</span><select id="scope1"><option value="all">全部来源</option><option value="summary">仅收益汇总样本</option><option value="risk">汇总中有变慢的场景</option><option value="current">本轮 · 4 / 8 / 16 卡</option><option value="hist">历史 · 16 卡</option></select></label>
 <label class="field"><span class="lab">开关</span><select id="l1"><option value="embed_tokens" selected>Embedding</option><option value="lm_head">LM Head</option></select></label>
 <label class="field"><span class="lab">执行模式</span><select id="m1"><option value="eager" selected>Eager</option><option value="graph">Graph</option></select></label>
-<label class="field tokenPicker"><span id="tokenLabel" class="lab">本地 token / rank</span><select id="rankTokens" aria-controls="a" title="选择每个 rank 的本地 token 数，对比不同拓扑"></select></label>
+<label class="field tokenPicker"><span id="tokenLabel" class="lab">原始每卡 token 数</span><select id="rankTokens" aria-controls="a" title="固定汇集前的每卡 token 数，对比不同拓扑"></select></label>
 <div class="field lock"><button type="button" role="switch" aria-checked="false" id="fixB" class="lab" aria-controls="volume a"><span class="knob" aria-hidden="true"></span>固定通信量</button><select id="volume" aria-label="固定通信量，按字节匹配" title="选择一个实测量，对比相同字节数下的拓扑表现"></select></div>
 <div class="field multi" id="t1"><span class="lab">DP × PCP × TP　可多选</span><button class="trigger" aria-expanded="false" aria-label="表一拓扑筛选">全部拓扑</button><div class="menu" hidden></div></div>
 <button class="reset" id="reset1">重置</button><div class="rule" id="rule"></div></div>
 <div class="tokenInfo"><div id="tokenLimits"></div><span id="tokenDef"></span></div>
 <p class="note" id="hint" aria-live="polite"></p>
-<div class="room legend"><span>点本地 token 数或通信量固定一项，跨拓扑对比收益。点轮数查看各批测量。</span><span><span id="n1"></span>　<button class="link" id="jumpCut">定位阈值 ↓</button></span></div></div>
+<div class="room legend"><span>点击原始或回传前的 token 数，固定该值并跨拓扑对比收益。点击轮数查看各批测量。</span><span><span id="n1"></span>　<button class="link" id="jumpCut">定位阈值 ↓</button></span></div></div>
 <div class="viewport" id="v1" role="region" aria-label="阈值对照，支持横向滚动" tabindex="0"><table id="a"><thead><tr>
 <th class="left" id="sortTop"><button class="sort" data-sort="top">拓扑 <span>↕</span></button><small>DP × PCP × TP</small></th>
-<th id="sortN"><button class="sort" data-sort="tokens"><em id="tokenSortLabel">本地 token / rank</em> <span>↕</span></button><small id="tokenSub">本地有效行 n = C</small></th>
+<th id="sortN"><button class="sort" data-sort="tokens">原始每卡 token 数 <span>↕</span></button><small id="tokenSub">汇集前 · 有效输入</small></th>
+<th id="sortReturn"><button class="sort" data-sort="rows">回传前每卡 token 数 <span>↕</span></button><small id="returnSub">查表后 · 含补齐</small></th>
 <th id="sortB"><button class="sort" data-sort="B">通信量 / rank <span>↑</span></button><small id="payloadLabel">MiB · AR 输入</small></th>
 <th>P50 收益<small>% 与 μs · 收益率 95% 区间</small></th>
 <th>P95 收益<small>% 与 μs · 收益率 95% 区间</small></th>
@@ -282,11 +284,11 @@ function rankDetail(d){
 const pairTitle=d=>unitFor(d.layer)+' / rank '+num(localN(d))+' · '+workLabel(d)+' · '+B(d.B)+' MiB（'+num(d.B)+' 字节）';
 function tokenGuide(ds,l,m){
  const e=l==='embed_tokens',kind=e?'g × PCP':'g',factors=[...new Set(ds.map(groupFactor))].sort((a,b)=>a-b);
- $('#tokenLabel').textContent=unitFor(l)+' / rank';
- $('#tokenSortLabel').textContent=unitFor(l)+' / rank';
- $('#tokenSub').textContent=e?'本地有效行 n = C':'需打分行 n = C';
+ $('#tokenLabel').textContent=e?'原始每卡 token 数':'原始每卡打分 token 数';
+ $('#tokenSub').textContent=e?'汇集前 · 有效输入':'汇集前 · 仅打分位置';
+ $('#returnSub').textContent=e?'查表后 · 含补齐':'矩阵乘后 · 含补齐';
  $('#payloadLabel').textContent=e?'MiB · AR 输入':'MiB · AG 完整输出';
- $('#tokenDef').textContent='通信量 B 表示选路用的单卡张量大小。'+(e?'本地 token 是每个 rank 汇集前持有的输入 ID 数。每个 rank 对汇集后的 g × PCP × C 行查表。':'本地打分 token 是每个 rank 需要返回 logits 的位置数。每个 rank 对汇集后的 g × C 行做投影。');
+ $('#tokenDef').textContent=(e?'原始每卡 token 数为汇集前的输入 ID 数。回传前每卡 token 数 = g × PCP × C，包含查表时的补齐行。':'原始每卡 token 数只计汇集前需要打分的位置。回传前每卡 token 数 = g × C，包含矩阵乘时的补齐行。')+'本表为均衡负载，动态容量 C 等于原始每卡 token 数。';
  $('#tokenLimits').innerHTML=factors.length?'<b>均衡时每个 rank 的本地'+(e?'':'打分')+' token 上限</b>'+factors.map(f=>'<span>'+kind+' = '+f+' → <strong>'+num(tokenCap(l,m,f))+'</strong></span>').join('')+'<small>按 '+limit(l,m)+' MiB 换算'+(m==='graph'?'，实际以图桶为准':'')+'</small>':'';
 }
 const shapeKey=d=>[d.layer,d.mode,d.top,d.capacity,d.B].join('|');
@@ -436,7 +438,11 @@ $$('.sort').forEach(x=>x.onclick=()=>{direction=sortKey===x.dataset.sort?-direct
  
 function showA(){
  const l=$('#l1').value,m=$('#m1').value,cap=limit(l,m),emb=l==='embed_tokens',fast=emb?'AR':'AG',slow=emb?'RS→AR':'A2A→AG';
- const ds=series(1).sort((a,b)=>sortKey==='tokens'?(direction*(localN(a)-localN(b))||a.B-b.B||topOrder(a.top,b.top)):sortKey==='B'?(direction*(a.B-b.B)||topOrder(a.top,b.top)):(direction*topOrder(a.top,b.top)||a.B-b.B));
+ const ds=series(1).sort((a,b)=>{
+  if(sortKey==='top')return direction*topOrder(a.top,b.top)||a.B-b.B;
+  const value=sortKey==='tokens'?localN:sortKey==='rows'?computeRows:d=>d.B;
+  return direction*(value(a)-value(b))||a.B-b.B||topOrder(a.top,b.top);
+ });
  for(const b of $$('.sort')){const on=b.dataset.sort===sortKey;b.querySelector('span').textContent=on?(direction>0?'↑':'↓'):'↕';b.parentNode.setAttribute('aria-sort',on?(direction>0?'ascending':'descending'):'none')}
  $('#rule').innerHTML='阈值 <b>'+cap+' MiB</b>不超过时用 <strong>'+fast+'</strong>　超限用 <strong>'+slow+'</strong>';
  tokenGuide(ds,l,m);
@@ -447,7 +453,7 @@ function showA(){
  q.className='note'+(n50||n95?' warn':'');
  let notes=[];
  if(lockedTokens)notes.push('<strong>固定每个 rank 的'+unitFor(l)+' 数 '+num(lockedTokens)+'</strong>');
- if(locked)notes.push('<strong>固定 '+B(locked)+' MiB</strong>（'+locked.toLocaleString('en-US')+' 字节）');
+ if(locked)notes.push('<strong>固定 '+B(locked)+' MiB</strong>（'+locked.toLocaleString('en-US')+' 字节） · 回传前每卡 '+num(locked/rowBytes(l))+' token');
  if(!ds.length)notes.push('该筛选条件下没有对照。');
  else{
   notes.push('<strong>计入汇总 '+ds.filter(d=>included.has(d)).length+' 条</strong>');
@@ -490,13 +496,15 @@ function showA(){
 
  let out='',prev=null;
  ds.forEach((d,i)=>{
-  const r=display(d),count=batches(d).length,old=historic(d),below=d.B<=cap*MiB,flip=prev&&(prev.B<=cap*MiB)!==below&&(sortKey==='B'||(sortKey==='top'&&prev.top===d.top));
-  if(flip)out+='<tr class="thresh"><td colspan="10">'+(sortKey==='top'?d.top+'　':'')+'阈值 '+cap+' MiB　·　'+(below?'下方为阈值以内的容量':'下方为超过阈值的容量')+'</td></tr>';
+  const r=display(d),count=batches(d).length,old=historic(d),below=d.B<=cap*MiB,flip=prev&&(prev.B<=cap*MiB)!==below&&(sortKey==='B'||sortKey==='rows'||(sortKey==='top'&&prev.top===d.top));
+  if(flip)out+='<tr class="thresh"><td colspan="11">'+(sortKey==='top'?d.top+'　':'')+'阈值 '+cap+' MiB　·　'+(below?'下方为阈值以内的容量':'下方为超过阈值的容量')+'</td></tr>';
+  const factors=(emb?[d.g,Number(d.top.split('×')[1]),d.capacity]:[d.g,d.capacity]).map(num).join(' × ');
   const classes=[r.gain50<0||r.gain95<0?'risk':'',prev&&prev.top!==d.top&&sortKey==='top'?'first':''].join(' ');
   out+='<tr class="'+classes+'" data-id="'+d.id+'">'+
     '<td class="left mono">'+d.top+'<small>'+d.S+' 卡 · g='+d.g+'</small></td>'+
     '<td><button class="link tokenPick" data-tokens="'+localN(d)+'" title="固定每个 rank 的'+unitFor(d.layer)+' 数为 '+num(localN(d))+'">'+num(localN(d))+'</button><small>'+(d.probe?'<span class="opt">拐点实测</span>':d.f48?'<span class="opt">48 MiB 强制</span>':old?'<span class="histmark">历史</span>':eagerEmbedding(d)?(d.B===cap*MiB?'现上限':d.split==='boundary'?'原上限附近':'常规'):movedToStaged(d)?'现走两段':d.capacity===tokenCap(d.layer,d.mode,groupFactor(d))?'阈值内上限':forced(r)?'强制对照':d.split==='target'?'定向补测':d.split==='boundary'?'边界下方':'常规')+'</small></td>'+
-    '<td title="'+pairTitle(d)+'"><button class="link fixed payload" data-lock="'+d.B+'" aria-label="固定 '+d.B+' 字节，比较全部拓扑">'+B(d.B)+'</button><small>'+workLabel(d)+'</small></td>'+
+    '<td><button class="link returnPick" data-lock="'+d.B+'" title="固定回传前每卡 '+num(computeRows(d))+' token，比较全部拓扑">'+num(computeRows(d))+'</button><small>'+factors+'</small></td>'+
+    '<td title="'+pairTitle(d)+'"><button class="link fixed payload" data-lock="'+d.B+'" aria-label="固定 '+d.B+' 字节，比较全部拓扑">'+B(d.B)+'</button></td>'+
     '<td>'+result(r,50)+'<small>'+ci(r.lo,r.hi)+'</small></td>'+
     '<td>'+result(r,95)+'<small>'+ci(r.lo95,r.hi95)+'</small></td>'+
     '<td class="left">'+mask(r.baseline_path||d.baseline_path)+'　→　<span class="'+(old?'hist-tag':'hit')+'">'+mask(r.new_path||d.new_path)+'</span><small>'+(old?'同批历史对照':movedToStaged(d)?'16 MiB 阈值实测':d.f48?'强制一次首测':d.probe?'拐点强制对照':forced(r)?'强制一次':'自动一次')+'</small></td>'+
